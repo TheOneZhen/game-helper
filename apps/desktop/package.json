@@ -1,0 +1,73 @@
+{
+  "name": "@game-helper/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "dist": "electron-vite build && node ../../scripts/stage-vision.mjs && electron-builder --win",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit"
+  },
+  "dependencies": {
+    "@game-helper/shared": "*",
+    "@xyflow/react": "^12.4.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.7.3",
+    "vite": "^5.4.11"
+  },
+  "build": {
+    "appId": "com.gamehelper.adb-editor",
+    "productName": "ADB脚本编辑器",
+    "electronVersion": "33.4.11",
+    "electronDist": "../../node_modules/electron/dist",
+    "executableName": "zhenisbusy-game-helper",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "staged/vision",
+        "to": "vision"
+      },
+      {
+        "from": "adb.exe",
+        "to": "adb.exe"
+      },
+      {
+        "from": "AdbWinApi.dll",
+        "to": "AdbWinApi.dll"
+      },
+      {
+        "from": "AdbWinUsbApi.dll",
+        "to": "AdbWinUsbApi.dll"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "ADB脚本编辑器"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "game-helper",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/vision"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @game-helper/desktop",
+    "build": "npm run build -w @game-helper/desktop",
+    "dist": "npm run dist -w @game-helper/desktop",
+    "typecheck": "npm run typecheck -w @game-helper/desktop",
+    "vision:install": "npm install -w @game-helper/vision"
+  }
+}

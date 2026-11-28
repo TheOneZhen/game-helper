@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+apps/desktop/release/
+apps/desktop/staged/
+*.log
+.venv/
+services/vision/.cache/
+__pycache__/
+*.pyc
+.DS_Store
+*.tsbuildinfo
+.idea/
+.vscode/
