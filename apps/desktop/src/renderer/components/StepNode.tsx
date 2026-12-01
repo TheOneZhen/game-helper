@@ -51,6 +51,8 @@ function labelOf(step: Step): string {
       return '等待'
     case 'countBreak':
       return '计数中断'
+    case 'scriptCall':
+      return '其他脚本'
     case 'ocrMatch':
       return '文字识别'
     case 'imageMatch':

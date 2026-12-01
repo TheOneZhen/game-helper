@@ -7,7 +7,7 @@ import { PropertyPanel } from './components/PropertyPanel'
 import { KIND_COLOR } from './lib/format'
 import { useEditor } from './store'
 
-const TOOLS: EventType[] = ['click', 'longPress', 'swipe', 'wait', 'countBreak', 'ocrMatch', 'imageMatch']
+const TOOLS: EventType[] = ['click', 'longPress', 'swipe', 'wait', 'countBreak', 'scriptCall', 'ocrMatch', 'imageMatch']
 
 export function App() {
   const document = useEditor((state) => state.document)

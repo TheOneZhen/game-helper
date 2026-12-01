@@ -63,6 +63,11 @@ export function registerIpc(context: MainContext): void {
   handle(IpcChannel.scriptPause, () => runner.pause())
   handle(IpcChannel.scriptResume, () => runner.resume())
   handle(IpcChannel.scriptProbe, (_event, document: ScriptDocument, stepId: string) => runner.probe(document, stepId))
+  handle(IpcChannel.scriptPick, async () => {
+    const win = context.getWindow()
+    if (!win) return null
+    return projects.pickScript(win)
+  })
 
   ipcMain.on(IpcChannel.scriptSetDirty, (_event, dirty: boolean) => {
     context.setDirty(Boolean(dirty))

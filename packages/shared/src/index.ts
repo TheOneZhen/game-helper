@@ -6,6 +6,7 @@ export type EventType =
   | 'swipe'
   | 'wait'
   | 'countBreak'
+  | 'scriptCall'
   | 'ocrMatch'
   | 'imageMatch'
 
@@ -66,6 +67,11 @@ export interface CountBreakStep extends StepBase {
   limit: number
 }
 
+export interface ScriptCallStep extends StepBase {
+  type: 'scriptCall'
+  scriptPath: string
+}
+
 export interface OcrMatchStep extends StepBase {
   type: 'ocrMatch'
   region: Region
@@ -86,6 +92,7 @@ export type Step =
   | SwipeStep
   | WaitStep
   | CountBreakStep
+  | ScriptCallStep
   | OcrMatchStep
   | ImageMatchStep
 
@@ -184,6 +191,7 @@ export const IpcChannel = {
   scriptResume: 'script:resume',
   scriptSetDirty: 'script:setDirty',
   scriptProbe: 'script:probe',
+  scriptPick: 'script:pick',
   scriptRunProgress: 'script:runProgress',
   appRequestSaveAndClose: 'app:requestSaveAndClose',
   appCloseNow: 'app:closeNow',
@@ -212,6 +220,7 @@ export interface DesktopApi {
     resume(): Promise<void>
     setDirty(dirty: boolean): void
     probe(document: ScriptDocument, stepId: string): Promise<string>
+    pick(): Promise<string | null>
     onProgress(handler: (event: RunProgress) => void): () => void
   }
   vision: {
@@ -236,6 +245,7 @@ export const EVENT_LABEL: Record<EventType, string> = {
   swipe: '滑动',
   wait: '等待',
   countBreak: '计数中断',
+  scriptCall: '其他脚本',
   ocrMatch: '文字识别',
   imageMatch: '图像相似'
 }
@@ -322,7 +332,16 @@ export function findEntryNodeId(doc: ScriptDocument): string {
   throw new Error('存在多个入口节点，请在属性面板指定入口')
 }
 
-const EVENT_TYPES = new Set<EventType>(['click', 'longPress', 'swipe', 'wait', 'countBreak', 'ocrMatch', 'imageMatch'])
+const EVENT_TYPES = new Set<EventType>([
+  'click',
+  'longPress',
+  'swipe',
+  'wait',
+  'countBreak',
+  'scriptCall',
+  'ocrMatch',
+  'imageMatch'
+])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -395,6 +414,12 @@ function readStep(value: unknown): Step {
         ...base,
         type: 'countBreak',
         limit: typeof value.limit === 'number' && value.limit >= 1 ? Math.round(value.limit) : DEFAULTS.countBreakLimit
+      }
+    case 'scriptCall':
+      return {
+        ...base,
+        type: 'scriptCall',
+        scriptPath: typeof value.scriptPath === 'string' ? value.scriptPath : ''
       }
     case 'ocrMatch': {
       const mode = value.matchMode

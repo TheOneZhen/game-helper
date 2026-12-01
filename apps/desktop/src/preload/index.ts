@@ -25,6 +25,7 @@ const api: DesktopApi = {
     resume: () => ipcRenderer.invoke(IpcChannel.scriptResume),
     setDirty: (dirty) => ipcRenderer.send(IpcChannel.scriptSetDirty, dirty),
     probe: (document, stepId) => ipcRenderer.invoke(IpcChannel.scriptProbe, document, stepId),
+    pick: () => ipcRenderer.invoke(IpcChannel.scriptPick),
     onProgress: (handler) => subscribe<RunProgress>(IpcChannel.scriptRunProgress, handler)
   },
   vision: {

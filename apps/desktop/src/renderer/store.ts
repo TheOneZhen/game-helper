@@ -5,6 +5,7 @@ import {
   isConditional,
   type ClickStep,
   type CountBreakStep,
+  type ScriptCallStep,
   type EventType,
   type FlowEdge,
   type ImageMatchStep,
@@ -27,7 +28,7 @@ import { errorMessage } from './lib/format'
 
 export interface AnnotatorSession {
   stepId: string
-  eventType: Exclude<EventType, 'wait' | 'countBreak'>
+  eventType: Exclude<EventType, 'wait' | 'countBreak' | 'scriptCall'>
   mode: 'create' | 'reannotate'
   dataUrl: string
   imageWidth: number
@@ -78,6 +79,8 @@ interface EditorState {
   addWait: (durationMs: number) => void
   setWaitOpen: (open: boolean) => void
   addCountBreak: (limit: number) => void
+  addScriptCall: () => Promise<void>
+  replaceScriptCall: (id: string) => Promise<void>
   setCountBreakOpen: (open: boolean) => void
   updateStep: (id: string, patch: object) => void
   updateNodePosition: (id: string, position: Point) => void
@@ -237,6 +240,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       set({ countBreakOpen: true })
       return
     }
+    if (type === 'scriptCall') {
+      await get().addScriptCall()
+      return
+    }
     const stepId = `step-${crypto.randomUUID()}`
     set({ busy: '正在截取屏幕…' })
     try {
@@ -270,7 +277,7 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   beginReannotate: async (stepId) => {
     const step = get().document.nodes.find((node) => node.id === stepId)
-    if (!step || step.type === 'wait' || step.type === 'countBreak') return
+    if (!step || step.type === 'wait' || step.type === 'countBreak' || step.type === 'scriptCall') return
     if (!deviceReady(get())) {
       flash('请先连接可用的 ADB 设备')
       return
@@ -324,7 +331,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       }
       const current = get().document
       const othersHaveCoords = current.nodes.some(
-        (node) => node.type !== 'wait' && node.type !== 'countBreak' && node.id !== session.stepId
+        (node) => node.type !== 'wait' && node.type !== 'countBreak' && node.type !== 'scriptCall' && node.id !== session.stepId
       )
       const viewport =
         !othersHaveCoords || !current.viewport.width || !current.viewport.height
@@ -483,6 +490,45 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
 
   setCountBreakOpen: (open) => set({ countBreakOpen: open }),
+
+  addScriptCall: async () => {
+    try {
+      const scriptPath = await window.api.script.pick()
+      if (!scriptPath) return
+      const doc = get().document
+      const id = `step-${crypto.randomUUID()}`
+      const step: ScriptCallStep = {
+        id,
+        type: 'scriptCall',
+        name: defaultStepName('scriptCall', doc.nodes.length + 1),
+        position: nextPosition(doc, get().selectedId),
+        scriptPath
+      }
+      const edge = autoEdge(doc, get().selectedId, id)
+      set({
+        dirty: true,
+        selectedId: id,
+        document: {
+          ...doc,
+          meta: { ...doc.meta, entryNodeId: doc.meta.entryNodeId ?? id },
+          nodes: [...doc.nodes, step],
+          edges: edge ? [...doc.edges, edge] : doc.edges
+        }
+      })
+    } catch (error) {
+      flash(errorMessage(error))
+    }
+  },
+
+  replaceScriptCall: async (id) => {
+    try {
+      const scriptPath = await window.api.script.pick()
+      if (!scriptPath) return
+      get().updateStep(id, { scriptPath })
+    } catch (error) {
+      flash(errorMessage(error))
+    }
+  },
 
   updateStep: (id, patch) => {
     set((state) => ({

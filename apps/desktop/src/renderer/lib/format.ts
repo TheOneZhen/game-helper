@@ -6,6 +6,7 @@ export const KIND_COLOR: Record<EventType, string> = {
   swipe: '#79b8ff',
   wait: '#8d93a1',
   countBreak: '#e06a6a',
+  scriptCall: '#d4a017',
   ocrMatch: '#7dcea0',
   imageMatch: '#c39bff'
 }
@@ -22,11 +23,18 @@ export function summarize(step: Step): string {
       return `${step.durationMs} ms`
     case 'countBreak':
       return `第 ${step.limit} 次停止`
+    case 'scriptCall':
+      return fileName(step.scriptPath) || '未选择脚本'
     case 'ocrMatch':
       return `${step.matchMode} · ${step.expectedText || '（空）'}`
     case 'imageMatch':
       return `阈值 ${step.threshold.toFixed(2)}`
   }
+}
+
+function fileName(path: string): string {
+  const parts = path.split(/[/\\]/)
+  return parts[parts.length - 1] || path
 }
 
 export function errorMessage(error: unknown): string {

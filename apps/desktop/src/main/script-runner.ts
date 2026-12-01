@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import {
   findEntryNodeId,
   isConditional,
   matchText,
+  parseScriptDocument,
   scaleBetween,
   scalePoint,
   scaleRegion,
@@ -61,7 +64,7 @@ export class ScriptRunner {
     this.emit = emit
     this.state = 'running'
     try {
-      await this.execute(document)
+      await this.execute(document, this.projects.dir)
       emit({ stepId: null, status: 'done', message: '脚本执行完成' })
     } catch (error) {
       if (error instanceof CountLimitReached) {
@@ -86,7 +89,7 @@ export class ScriptRunner {
     if (!step) throw new Error('步骤不存在')
     if (step.type !== 'ocrMatch' && step.type !== 'imageMatch') throw new Error('该步骤不支持识别测试')
     await this.ensureDevice()
-    const shot = await this.captureRuntime('probe')
+    const shot = await this.captureRuntime('probe', this.projects.dir)
     const { sx, sy } = scaleBetween(document.viewport, shot)
     if (step.type === 'ocrMatch') {
       this.ensureVision()
@@ -97,11 +100,11 @@ export class ScriptRunner {
     }
     if (!step.templatePath) throw new Error('未设置模板图像')
     const region = scaleRegion(step.region, sx, sy)
-    const score = await this.vision.similarity(shot.path, this.projects.resolve(step.templatePath), region)
+    const score = await this.vision.similarity(shot.path, this.projects.resolveIn(this.projects.dir, step.templatePath), region)
     return `相似度 ${score.score.toFixed(3)}，阈值 ${step.threshold}，结果：${score.score >= step.threshold ? '是' : '否'}`
   }
 
-  private async execute(document: ScriptDocument): Promise<void> {
+  private async execute(document: ScriptDocument, scriptDir: string): Promise<void> {
     await this.ensureDevice()
     const counts = new Map<string, number>()
     let current: string | null = findEntryNodeId(document)
@@ -111,7 +114,7 @@ export class ScriptRunner {
       if (!step) throw new Error('节点不存在')
       this.currentStepId = step.id
       this.emit?.({ stepId: step.id, status: 'start', message: `开始：${step.name}` })
-      const handle = await this.execStep(document, step, counts)
+      const handle = await this.execStep(document, step, counts, scriptDir)
       const nextEdges = document.edges.filter(
         (edge) => edge.source === step.id && (edge.sourceHandle ?? 'default') === handle
       )
@@ -122,7 +125,12 @@ export class ScriptRunner {
     }
   }
 
-  private async execStep(document: ScriptDocument, step: Step, counts: Map<string, number>): Promise<SourceHandle> {
+  private async execStep(
+    document: ScriptDocument,
+    step: Step,
+    counts: Map<string, number>,
+    scriptDir: string
+  ): Promise<SourceHandle> {
     const signal = this.abort.signal
     const screen = await this.adb.wmSize()
     const input = scaleBetween(document.viewport, screen)
@@ -178,7 +186,7 @@ export class ScriptRunner {
       }
       case 'ocrMatch': {
         this.ensureVision()
-        const shot = await this.captureRuntime(step.id)
+        const shot = await this.captureRuntime(step.id, scriptDir)
         const scale = scaleBetween(document.viewport, shot)
         const region = scaleRegion(step.region, scale.sx, scale.sy)
         const result = await this.vision.ocr(shot.path, region)
@@ -194,10 +202,10 @@ export class ScriptRunner {
       }
       case 'imageMatch': {
         if (!step.templatePath) throw new Error('未设置模板图像')
-        const shot = await this.captureRuntime(step.id)
+        const shot = await this.captureRuntime(step.id, scriptDir)
         const scale = scaleBetween(document.viewport, shot)
         const region = scaleRegion(step.region, scale.sx, scale.sy)
-        const score = await this.vision.similarity(shot.path, this.projects.resolve(step.templatePath), region)
+        const score = await this.vision.similarity(shot.path, this.projects.resolveIn(scriptDir, step.templatePath), region)
         const matched = score.score >= step.threshold
         const handle: SourceHandle = matched ? 'true' : 'false'
         this.emit?.({
@@ -208,13 +216,45 @@ export class ScriptRunner {
         })
         return handle
       }
+      case 'scriptCall':
+        return this.runCalledScript(step, scriptDir)
     }
   }
 
-  private async captureRuntime(tag: string): Promise<{ path: string; width: number; height: number }> {
-    const capture = this.projects.runtimeCapture(`${tag}-${Date.now()}`)
-    const size = await this.adb.captureTo(capture.absolutePath)
-    return { path: capture.absolutePath, ...size }
+  private async runCalledScript(step: Extract<Step, { type: 'scriptCall' }>, scriptDir: string): Promise<SourceHandle> {
+    if (!step.scriptPath.trim()) throw new Error('未选择脚本')
+    const childFile = this.projects.resolveScript(scriptDir, step.scriptPath)
+    const child = parseScriptDocument(JSON.parse(await readFile(childFile, 'utf8')))
+    const childDir = dirname(childFile)
+    await this.projects.ensureDirs(childDir)
+    const parentEmit = this.emit
+    const parentStepId = step.id
+    this.emit = (event) => {
+      this.currentStepId = parentStepId
+      parentEmit?.({
+        ...event,
+        stepId: parentStepId,
+        message: `[${child.meta.name}] ${event.message}`
+      })
+    }
+    try {
+      await this.execute(child, childDir)
+    } catch (error) {
+      if (!(error instanceof CountLimitReached)) throw error
+      this.emit?.({ stepId: parentStepId, status: 'success', message: error.message })
+    } finally {
+      this.emit = parentEmit
+      this.currentStepId = parentStepId
+    }
+    this.emit?.({ stepId: step.id, status: 'success', message: `子脚本「${child.meta.name}」已结束` })
+    return 'default'
+  }
+
+  private async captureRuntime(tag: string, scriptDir: string): Promise<{ path: string; width: number; height: number }> {
+    const safe = `${tag}-${Date.now()}`.replace(/[^\w.-]/g, '')
+    const absolutePath = this.projects.resolveIn(scriptDir, `assets/runtime/${safe}.png`)
+    const size = await this.adb.captureTo(absolutePath)
+    return { path: absolutePath, ...size }
   }
 
   private async ensureDevice(): Promise<void> {

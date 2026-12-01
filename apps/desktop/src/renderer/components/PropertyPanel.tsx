@@ -92,6 +92,14 @@ export function PropertyPanel() {
       {step.type === 'countBreak' ? (
         <NumberField label="停止次数" value={step.limit} min={1} onChange={(limit) => patch({ limit: Math.max(1, Math.round(limit)) })} />
       ) : null}
+      {step.type === 'scriptCall' ? (
+        <>
+          <p className="summary-line">{step.scriptPath || '未选择脚本'}</p>
+          <button type="button" className="ghost" onClick={() => void useEditor.getState().replaceScriptCall(step.id)}>
+            重新选择
+          </button>
+        </>
+      ) : null}
       {step.type === 'ocrMatch' ? (
         <>
           <RegionFields value={step.region} onChange={(region) => patch({ region })} />
@@ -127,7 +135,7 @@ export function PropertyPanel() {
         <button type="button" className="ghost" onClick={() => useEditor.getState().setEntry(step.id)}>
           {document.meta.entryNodeId === step.id ? '当前入口' : '设为入口'}
         </button>
-        {step.type !== 'wait' && step.type !== 'countBreak' ? (
+        {step.type !== 'wait' && step.type !== 'countBreak' && step.type !== 'scriptCall' ? (
           <button type="button" className="ghost" onClick={() => void useEditor.getState().beginReannotate(step.id)}>
             重新截图
           </button>

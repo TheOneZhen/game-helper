@@ -38,12 +38,36 @@ export class ProjectStore {
   }
 
   resolve(relativePath: string): string {
+    return this.resolveIn(this.currentDir, relativePath)
+  }
+
+  resolveIn(baseDir: string, relativePath: string): string {
     const parts = relativePath.replaceAll('\\', '/').split('/').filter(Boolean)
     if (parts.length === 0 || parts.some((part) => part === '..')) throw new Error('非法资源路径')
-    const absolute = resolve(this.currentDir, ...parts)
-    const back = relative(this.currentDir, absolute)
+    const absolute = resolve(baseDir, ...parts)
+    const back = relative(baseDir, absolute)
     if (back.startsWith('..') || back.startsWith('/') || /^[A-Za-z]:/.test(back)) throw new Error('非法资源路径')
     return absolute
+  }
+
+  resolveScript(baseDir: string, scriptPath: string): string {
+    const parts = scriptPath.replaceAll('\\', '/').split('/').filter((part) => part && part !== '.')
+    if (parts.length === 0) throw new Error('未选择脚本')
+    const absolute = resolve(baseDir, ...parts)
+    if (!absolute.toLowerCase().endsWith('.adbflow')) throw new Error('只能引用 .adbflow 脚本')
+    return absolute
+  }
+
+  async pickScript(win: BrowserWindow): Promise<string | null> {
+    if (!this.scriptPath) throw new Error('请先保存当前脚本')
+    const result = await dialog.showOpenDialog(win, {
+      title: '选择要引用的脚本',
+      filters: [{ name: 'ADB Flow', extensions: ['adbflow'] }],
+      properties: ['openFile']
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    const picked = resolve(result.filePaths[0])
+    return relative(dirname(this.scriptPath), picked).split('\\').join('/')
   }
 
   runtimeCapture(captureId: string): { absolutePath: string; relativePath: string } {
