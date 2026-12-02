@@ -14,6 +14,7 @@ import {
   type EdgeChange,
   type NodeChange
 } from '@xyflow/react'
+import type { FlowEdge, ScriptDocument } from '@game-helper/shared'
 import { KIND_COLOR } from '../lib/format'
 import { useEditor } from '../store'
 import { StepNode, type StepFlowNode } from './StepNode'
@@ -59,7 +60,7 @@ export function FlowCanvas() {
         source: edge.source,
         target: edge.target,
         sourceHandle: edge.sourceHandle ?? 'default',
-        label: edge.sourceHandle === 'true' ? '是' : edge.sourceHandle === 'false' ? '否' : undefined,
+        label: edgeLabel(doc, edge),
         type: 'smoothstep',
         animated: edge.source === state.runningStepId
       }))
@@ -127,4 +128,14 @@ export function FlowCanvas() {
       </ReactFlow>
     </div>
   )
+}
+
+function edgeLabel(document: ScriptDocument, edge: FlowEdge): string | undefined {
+  const handle = edge.sourceHandle
+  if (!handle || handle === 'default') return undefined
+  if (handle === 'true') return '是'
+  if (handle === 'false') return '否'
+  const source = document.nodes.find((node) => node.id === edge.source)
+  if (source?.type === 'ocrMatch') return source.expectedTexts.find((item) => item.id === handle)?.text || '文案'
+  return undefined
 }

@@ -111,10 +111,36 @@ export function PropertyPanel() {
               <option value="regex">正则</option>
             </select>
           </label>
-          <label className="field">
-            <span>期望文字</span>
-            <input value={step.expectedText} onChange={(event) => patch({ expectedText: event.target.value })} />
-          </label>
+          {step.expectedTexts.map((item, index) => (
+            <label className="field" key={item.id}>
+              <span>文案 {index + 1}</span>
+              <div className="inline">
+                <input
+                  value={item.text}
+                  onChange={(event) =>
+                    useEditor.getState().setOcrTexts(
+                      step.id,
+                      step.expectedTexts.map((entry) => (entry.id === item.id ? { ...entry, text: event.target.value } : entry))
+                    )
+                  }
+                />
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => useEditor.getState().setOcrTexts(step.id, step.expectedTexts.filter((entry) => entry.id !== item.id))}
+                >
+                  删除
+                </button>
+              </div>
+            </label>
+          ))}
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => useEditor.getState().setOcrTexts(step.id, [...step.expectedTexts, { id: crypto.randomUUID(), text: '' }])}
+          >
+            添加文案
+          </button>
         </>
       ) : null}
       {step.type === 'imageMatch' ? (

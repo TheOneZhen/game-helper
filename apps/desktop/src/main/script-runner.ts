@@ -95,8 +95,8 @@ export class ScriptRunner {
       this.ensureVision()
       const region = scaleRegion(step.region, sx, sy)
       const result = await this.vision.ocr(shot.path, region)
-      const matched = matchText(result.text, step.matchMode, step.expectedText)
-      return `识别文本：${result.text || '（空）'}；匹配结果：${matched ? '是' : '否'}`
+      const matched = step.expectedTexts.find((item) => item.text.trim() && matchText(result.text, step.matchMode, item.text))
+      return `识别文本：${result.text || '（空）'}；匹配结果：${matched ? matched.text : '否'}`
     }
     if (!step.templatePath) throw new Error('未设置模板图像')
     const region = scaleRegion(step.region, sx, sy)
@@ -119,7 +119,7 @@ export class ScriptRunner {
         (edge) => edge.source === step.id && (edge.sourceHandle ?? 'default') === handle
       )
       if (isConditional(step.type) && nextEdges.length === 0) {
-        throw new Error(`步骤「${step.name}」缺少${handle === 'true' ? '是' : '否'}分支`)
+        throw new Error(`步骤「${step.name}」缺少「${branchName(step, handle)}」分支`)
       }
       current = nextEdges[0]?.target ?? null
     }
@@ -190,13 +190,13 @@ export class ScriptRunner {
         const scale = scaleBetween(document.viewport, shot)
         const region = scaleRegion(step.region, scale.sx, scale.sy)
         const result = await this.vision.ocr(shot.path, region)
-        const matched = matchText(result.text, step.matchMode, step.expectedText)
-        const handle: SourceHandle = matched ? 'true' : 'false'
+        const matched = step.expectedTexts.find((item) => item.text.trim() && matchText(result.text, step.matchMode, item.text))
+        const handle: SourceHandle = matched ? matched.id : 'false'
         this.emit?.({
           stepId: step.id,
           status: 'branch',
-          message: `文字识别走「${matched ? '是' : '否'}」分支：${result.text || '（空）'}`,
-          detail: { text: result.text, matched }
+          message: `文字识别走「${matched ? matched.text : '否'}」分支：${result.text || '（空）'}`,
+          detail: { text: result.text, matched: Boolean(matched) }
         })
         return handle
       }
@@ -284,6 +284,16 @@ class CountLimitReached extends Error {
     super(message)
     this.name = 'CountLimitReached'
   }
+}
+
+function branchName(step: Step, handle: string): string {
+  if (step.type === 'ocrMatch') {
+    if (handle === 'false') return '否'
+    return step.expectedTexts.find((item) => item.id === handle)?.text || handle
+  }
+  if (handle === 'true') return '是'
+  if (handle === 'false') return '否'
+  return handle
 }
 
 function abortError(): Error {

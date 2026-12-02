@@ -26,7 +26,7 @@ export function summarize(step: Step): string {
     case 'scriptCall':
       return fileName(step.scriptPath) || '未选择脚本'
     case 'ocrMatch':
-      return `${step.matchMode} · ${step.expectedText || '（空）'}`
+      return step.expectedTexts.map((item) => item.text || '（空）').join(' / ') || '（空）'
     case 'imageMatch':
       return `阈值 ${step.threshold.toFixed(2)}`
   }

@@ -12,11 +12,13 @@ export type StepFlowNode = Node<StepNodeData, 'step'>
 
 export function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
   const step = data.step
-  const conditional = step.type === 'ocrMatch' || step.type === 'imageMatch'
+  const ocr = step.type === 'ocrMatch'
+  const conditional = step.type === 'imageMatch'
+  const ocrHandles = ocr ? step.expectedTexts.length + 1 : 0
   return (
     <div
-      className={`step-node${selected ? ' selected' : ''}${data.running ? ' running' : ''}${conditional ? ' conditional' : ''}`}
-      style={{ borderLeftColor: KIND_COLOR[step.type] }}
+      className={`step-node${selected ? ' selected' : ''}${data.running ? ' running' : ''}${conditional || ocr ? ' conditional' : ''}`}
+      style={{ borderLeftColor: KIND_COLOR[step.type], minHeight: ocr ? 36 + ocrHandles * 24 : undefined }}
     >
       <Handle type="target" position={Position.Left} />
       <div className="step-top">
@@ -25,7 +27,18 @@ export function StepNode({ data, selected }: NodeProps<StepFlowNode>) {
       </div>
       <div className="step-name">{step.name}</div>
       <div className="step-summary">{summarize(step)}</div>
-      {conditional ? (
+      {ocr ? (
+        <>
+          {step.expectedTexts.map((item, index) => (
+            <span key={item.id}>
+              <span className="branch-tag" style={{ top: 16 + index * 24 }}>{item.text || `文案 ${index + 1}`}</span>
+              <Handle type="source" id={item.id} position={Position.Right} style={{ top: 24 + index * 24 }} />
+            </span>
+          ))}
+          <span className="branch-tag no" style={{ top: 16 + step.expectedTexts.length * 24 }}>否</span>
+          <Handle type="source" id="false" position={Position.Right} className="handle-no" style={{ top: 24 + step.expectedTexts.length * 24 }} />
+        </>
+      ) : conditional ? (
         <>
           <span className="branch-tag yes">是</span>
           <span className="branch-tag no">否</span>

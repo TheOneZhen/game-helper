@@ -11,7 +11,7 @@ export type EventType =
   | 'imageMatch'
 
 export type MatchMode = 'contains' | 'equals' | 'regex'
-export type SourceHandle = 'default' | 'true' | 'false'
+export type SourceHandle = string
 
 export interface Point {
   x: number
@@ -72,11 +72,16 @@ export interface ScriptCallStep extends StepBase {
   scriptPath: string
 }
 
+export interface OcrText {
+  id: string
+  text: string
+}
+
 export interface OcrMatchStep extends StepBase {
   type: 'ocrMatch'
   region: Region
   matchMode: MatchMode
-  expectedText: string
+  expectedTexts: OcrText[]
 }
 
 export interface ImageMatchStep extends StepBase {
@@ -426,12 +431,18 @@ function readStep(value: unknown): Step {
       if (mode !== 'contains' && mode !== 'equals' && mode !== 'regex') {
         throw new Error('文字匹配模式无效')
       }
+      const expectedTexts = Array.isArray(value.expectedTexts)
+        ? value.expectedTexts.flatMap((item) => {
+            if (!isRecord(item) || typeof item.id !== 'string') return []
+            return [{ id: item.id, text: typeof item.text === 'string' ? item.text : '' }]
+          })
+        : []
       return {
         ...base,
         type: 'ocrMatch',
         region: readRegion(value.region),
         matchMode: mode,
-        expectedText: typeof value.expectedText === 'string' ? value.expectedText : ''
+        expectedTexts
       }
     }
     case 'imageMatch':
@@ -458,10 +469,7 @@ export function parseScriptDocument(input: unknown): ScriptDocument {
     if (!isRecord(edge) || typeof edge.id !== 'string' || typeof edge.source !== 'string' || typeof edge.target !== 'string') {
       throw new Error('连线无效')
     }
-    const handle = edge.sourceHandle
-    if (handle !== undefined && handle !== 'default' && handle !== 'true' && handle !== 'false') {
-      throw new Error('分支类型无效')
-    }
+    const handle = typeof edge.sourceHandle === 'string' ? edge.sourceHandle : undefined
     return {
       id: edge.id,
       source: edge.source,

@@ -16,7 +16,7 @@ export function Annotator() {
   const [region, setRegion] = useState<Region | null>(null)
   const [tapCount, setTapCount] = useState<number>(DEFAULTS.tapCount)
   const [durationMs, setDurationMs] = useState<number>(DEFAULTS.swipeMs)
-  const [expectedText, setExpectedText] = useState('')
+  const [expectedTexts, setExpectedTexts] = useState<{ id?: string; text: string }[]>([{ text: '' }])
   const [matchMode, setMatchMode] = useState<MatchMode>('contains')
   const [threshold, setThreshold] = useState<number>(DEFAULTS.threshold)
 
@@ -29,7 +29,7 @@ export function Annotator() {
     setRegion(null)
     setTapCount(session.preset.tapCount ?? DEFAULTS.tapCount)
     setDurationMs(session.preset.durationMs ?? (session.eventType === 'longPress' ? DEFAULTS.longPressMs : DEFAULTS.swipeMs))
-    setExpectedText(session.preset.expectedText ?? '')
+    setExpectedTexts(session.preset.expectedTexts?.length ? session.preset.expectedTexts : [{ text: '' }])
     setMatchMode(session.preset.matchMode ?? 'contains')
     setThreshold(session.preset.threshold ?? DEFAULTS.threshold)
   }, [session])
@@ -94,7 +94,7 @@ export function Annotator() {
       name,
       tapCount,
       durationMs,
-      expectedText,
+      expectedTexts,
       matchMode,
       threshold,
       imagePoint: point ?? undefined,
@@ -112,7 +112,7 @@ export function Annotator() {
     (session.eventType === 'click' && point) ||
     (session.eventType === 'longPress' && point) ||
     (session.eventType === 'swipe' && from && to) ||
-    (session.eventType === 'ocrMatch' && region && region.w >= 4 && region.h >= 4 && expectedText.trim()) ||
+    (session.eventType === 'ocrMatch' && region && region.w >= 4 && region.h >= 4 && expectedTexts.some((item) => item.text.trim())) ||
     (session.eventType === 'imageMatch' && region && region.w >= 4 && region.h >= 4)
 
   return (
@@ -167,10 +167,27 @@ export function Annotator() {
                     <option value="regex">正则</option>
                   </select>
                 </label>
-                <label className="field">
-                  <span>期望文字</span>
-                  <input value={expectedText} onChange={(event) => setExpectedText(event.target.value)} />
-                </label>
+                {expectedTexts.map((item, index) => (
+                  <label className="field" key={item.id ?? index}>
+                    <span>文案 {index + 1}</span>
+                    <div className="inline">
+                      <input
+                        value={item.text}
+                        onChange={(event) =>
+                          setExpectedTexts((current) => current.map((entry, entryIndex) => (entryIndex === index ? { ...entry, text: event.target.value } : entry)))
+                        }
+                      />
+                      {expectedTexts.length > 1 ? (
+                        <button type="button" className="ghost" onClick={() => setExpectedTexts((current) => current.filter((_, entryIndex) => entryIndex !== index))}>
+                          删除
+                        </button>
+                      ) : null}
+                    </div>
+                  </label>
+                ))}
+                <button type="button" className="ghost" onClick={() => setExpectedTexts((current) => [...current, { text: '' }])}>
+                  添加文案
+                </button>
               </>
             ) : null}
             {session.eventType === 'imageMatch' ? (

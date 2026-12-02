@@ -38,7 +38,7 @@ export interface AnnotatorSession {
     name: string
     tapCount?: number
     durationMs?: number
-    expectedText?: string
+    expectedTexts?: { id?: string; text: string }[]
     matchMode?: OcrMatchStep['matchMode']
     threshold?: number
   }
@@ -83,6 +83,7 @@ interface EditorState {
   replaceScriptCall: (id: string) => Promise<void>
   setCountBreakOpen: (open: boolean) => void
   updateStep: (id: string, patch: object) => void
+  setOcrTexts: (id: string, texts: { id: string; text: string }[]) => void
   updateNodePosition: (id: string, position: Point) => void
   removeNode: (id: string) => Promise<void>
   removeEdge: (id: string) => void
@@ -127,6 +128,10 @@ function freeHandle(doc: ScriptDocument, sourceId: string): SourceHandle | null 
   const source = doc.nodes.find((node) => node.id === sourceId)
   if (!source) return null
   const used = new Set(doc.edges.filter((edge) => edge.source === sourceId).map((edge) => edge.sourceHandle ?? 'default'))
+  if (source.type === 'ocrMatch') {
+    const handles = [...source.expectedTexts.map((item) => item.id), 'false']
+    return handles.find((handle) => !used.has(handle)) ?? null
+  }
   if (isConditional(source.type)) {
     if (!used.has('true')) return 'true'
     if (!used.has('false')) return 'false'
@@ -263,7 +268,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             name: defaultStepName(type, count),
             tapCount: DEFAULTS.tapCount,
             durationMs: type === 'longPress' ? DEFAULTS.longPressMs : DEFAULTS.swipeMs,
-            expectedText: '',
+            expectedTexts: [{ text: '' }],
             matchMode: 'contains',
             threshold: DEFAULTS.threshold
           }
@@ -300,7 +305,7 @@ export const useEditor = create<EditorState>((set, get) => ({
             name: step.name,
             tapCount: step.type === 'click' ? (step.tapCount ?? 1) : undefined,
             durationMs: step.type === 'longPress' || step.type === 'swipe' ? step.durationMs : undefined,
-            expectedText: step.type === 'ocrMatch' ? step.expectedText : undefined,
+            expectedTexts: step.type === 'ocrMatch' ? step.expectedTexts : undefined,
             matchMode: step.type === 'ocrMatch' ? step.matchMode : undefined,
             threshold: step.type === 'imageMatch' ? step.threshold : undefined
           }
@@ -388,8 +393,11 @@ export const useEditor = create<EditorState>((set, get) => ({
             h: Math.max(1, Math.round(result.imageRegion.h * sy))
           },
           matchMode: result.matchMode ?? 'contains',
-          expectedText: result.expectedText ?? ''
+          expectedTexts: (result.expectedTexts ?? [])
+            .map((item) => ({ id: item.id || crypto.randomUUID(), text: item.text.trim() }))
+            .filter((item) => item.text)
         }
+        if (next.expectedTexts.length === 0) throw new Error('请至少填写一条文案')
         step = next
       } else {
         if (!result.imageRegion || !templatePath) throw new Error('请框选要比对的图像区域')
@@ -528,6 +536,18 @@ export const useEditor = create<EditorState>((set, get) => ({
     } catch (error) {
       flash(errorMessage(error))
     }
+  },
+
+  setOcrTexts: (id, texts) => {
+    const handles = new Set([...texts.map((item) => item.id), 'false'])
+    set((state) => ({
+      dirty: true,
+      document: {
+        ...state.document,
+        nodes: state.document.nodes.map((node) => (node.id === id && node.type === 'ocrMatch' ? { ...node, expectedTexts: texts } : node)),
+        edges: state.document.edges.filter((edge) => edge.source !== id || !edge.sourceHandle || handles.has(edge.sourceHandle))
+      }
+    }))
   },
 
   updateStep: (id, patch) => {

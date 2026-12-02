@@ -4,7 +4,7 @@ export interface AnnotationResult {
   name: string
   tapCount?: number
   durationMs?: number
-  expectedText?: string
+  expectedTexts?: { id?: string; text: string }[]
   matchMode?: MatchMode
   threshold?: number
   imagePoint?: Point
